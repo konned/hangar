@@ -1,0 +1,72 @@
+{
+  "name": "hangar",
+  "version": "1.0.0",
+  "description": "macOS terminal for running many Claude Code agents at once: multiple accounts, tabs and split panes, background sessions, notifications and usage limits",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "rebuild": "electron-rebuild -f -w node-pty",
+    "postinstall": "electron-rebuild -f -w node-pty",
+    "app": "./install.sh",
+    "package": "./dist.sh"
+  },
+  "keywords": [
+    "claude",
+    "claude-code",
+    "terminal",
+    "electron",
+    "macos",
+    "ai-agents",
+    "xterm"
+  ],
+  "author": "",
+  "license": "MIT",
+  "type": "commonjs",
+  "dependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-search": "^0.16.0",
+    "@xterm/addon-serialize": "^0.14.0",
+    "@xterm/addon-web-links": "^0.12.0",
+    "@xterm/xterm": "^6.0.0",
+    "node-pty": "^1.1.0"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^4.2.1",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "productName": "Hangar",
+  "build": {
+    "appId": "com.local.solaris.workmanagement",
+    "productName": "Hangar",
+    "mac": {
+      "target": [
+        "dir"
+      ],
+      "category": "public.app-category.developer-tools",
+      "icon": "build/icon.icns",
+      "identity": null,
+      "extendInfo": {
+        "NSUserNotificationAlertStyle": "alert"
+      }
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "holder.js",
+      "keeper.js",
+      "src/**",
+      "node_modules/**",
+      "!node_modules/electron/**"
+    ],
+    "asarUnpack": [
+      "node_modules/node-pty/**",
+      "holder.js",
+      "keeper.js"
+    ],
+    "npmRebuild": false
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

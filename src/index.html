@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src file: http: https:">
+  <title>Hangar</title>
+  <link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
+  <link rel="stylesheet" href="fonts/fonts.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <aside id="sidebar">
+      <div class="sidebar-top drag"></div>
+      <div class="section-title">KONTA <button class="icon-btn" id="add-account" title="Dodaj konto">＋</button></div>
+      <div id="accounts"></div>
+      <div class="section-title collapsible" id="closed-title">OSTATNIO ZAMKNIĘTE</div>
+      <div id="closed"></div>
+      <div id="caf-info" class="caf-info hidden" title="Kliknij taba z ☕, aby do niego przejść">
+        <div class="caf-head"><span class="caf-cup">☕</span><span class="caf-title">Komputer nie zaśnie</span><button class="btn small" id="caf-off" title="Wyłącz dla wszystkich tabów">Wyłącz</button></div>
+        <div id="caf-tabs" class="caf-tabs"></div>
+      </div>
+      <div class="app-settings">
+        <button id="keep-display" class="setting-toggle" title="Ustawienie całej aplikacji: komputer nie zaśnie, a ekran się nie wygasi (⌘⇧E). Działa też, gdy aplikacja jest zamknięta, a agenci pracują w tle.">
+          <span class="st-ico">🖥</span><span class="st-label">Nie wygaszaj ekranu</span><span class="switch"><i></i></span>
+        </button>
+      </div>
+      <div class="sidebar-foot">
+        <span class="hint">⌘T nowy · ⌘J nieprzeczytany · ⌘⇧T przywróć</span>
+        <button class="settings-btn" id="open-settings" title="Ustawienia: motyw, czcionka, kursor (⌘,)">⚙</button>
+      </div>
+    </aside>
+    <main id="main">
+      <header id="tabbar" class="drag">
+        <div id="tabs"></div>
+        <button class="icon-btn no-drag" id="new-tab" title="Nowy tab (⌘T)">＋</button>
+        <button class="icon-btn no-drag" id="toggle-artifacts" title="Panel artefaktów (⌘⇧A)"><span class="ar-ico"></span><span id="ar-count" class="ar-count hidden"></span></button>
+      </header>
+      <section id="terminals">
+        <div id="panes"></div>
+        <div id="gutters"></div>
+        <div id="term-park"></div>
+        <div id="findbar" class="findbar hidden">
+          <input id="find-input" placeholder="Szukaj w terminalu" spellcheck="false">
+          <span id="find-count" class="find-count"></span>
+          <button class="icon-btn" id="find-prev" title="Poprzednie (⇧⏎ / ⌘⇧G)">↑</button>
+          <button class="icon-btn" id="find-next" title="Następne (⏎ / ⌘G)">↓</button>
+          <button class="pill" id="find-case" title="Rozróżniaj wielkość liter">Aa</button>
+          <button class="pill" id="find-regex" title="Wyrażenie regularne">.*</button>
+          <button class="icon-btn" id="find-close" title="Zamknij (Esc)">×</button>
+        </div>
+        <div id="empty" class="empty hidden">
+          <svg class="empty-logo" viewBox="0 0 64 48" width="72" height="54" aria-hidden="true">
+            <path d="M4 44 V26 A28 24 0 0 1 60 26 V44 H44 V22 H20 V44 Z" fill="currentColor" opacity=".55"/>
+            <path d="M14 34 L29 31 M50 34 L35 31" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+            <circle cx="32" cy="32" r="4.5" fill="currentColor"/>
+            <path d="M32 22 V28" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path d="M0 46 H64" stroke="currentColor" stroke-width="2" opacity=".55"/>
+          </svg>
+          <div class="empty-title">Brak tabów dla tego konta</div>
+          <button class="btn primary" id="empty-new">Nowa sesja Claude (⌘T)</button>
+        </div>
+      </section>
+      <footer id="statusbar">
+        <span id="sb-caf" class="sb-caf clickable hidden" title="Caffeinate aktywny — kliknij, aby wyłączyć">☕ nie usypia</span>
+        <span id="sb-account"></span>
+        <span id="sb-cwd" class="clickable" title="Otwórz w Finderze"></span>
+        <span class="spacer"></span>
+        <span id="sb-quit" class="sb-quit hidden"></span>
+        <span id="sb-title"></span>
+        <span id="sb-usage" class="sb-usage"></span>
+        <span id="sb-limits" class="sb-limits"></span>
+        <span id="sb-session" class="clickable" title="Kliknij, aby skopiować ID sesji"></span>
+        <span id="sb-status"></span>
+      </footer>
+    </main>
+    <aside id="artifacts" class="closed">
+      <div class="ar-resize" title="Przeciągnij, aby zmienić szerokość"></div>
+      <div class="ar-inner">
+        <header class="ar-head drag">
+          <select id="ar-select" class="no-drag" title="Artefakty tego taba"></select>
+          <button class="icon-btn no-drag" id="ar-reload" title="Odśwież">⟳</button>
+          <button class="icon-btn no-drag" id="ar-external" title="Otwórz w przeglądarce">↗</button>
+          <button class="icon-btn no-drag" id="ar-reveal" title="Pokaż w Finderze">⌕</button>
+          <button class="icon-btn no-drag" id="ar-remove" title="Usuń z listy">⌫</button>
+          <button class="icon-btn no-drag" id="ar-hide" title="Zsuń panel (⌘⇧A)">⟫</button>
+        </header>
+        <div class="ar-bar">
+          <input id="ar-input" placeholder="Ścieżka do .html albo URL — Enter" spellcheck="false">
+          <button class="btn small" id="ar-pick" title="Wybierz plik (⌘O)">Plik…</button>
+          <button class="pill" id="ar-auto" title="Automatycznie wysuwaj panel, gdy Claude zapisze plik .html">auto</button>
+        </div>
+        <div class="ar-body" id="ar-body">
+          <div class="ar-empty" id="ar-empty">
+            <div class="empty-logo">◧</div>
+            <div>Brak artefaktów w tym tabie</div>
+            <div class="help">Gdy Claude zapisze plik <code>.html</code>, pojawi się tutaj.<br>Możesz też upuścić plik albo wkleić ścieżkę / URL powyżej.</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div id="modal-backdrop" class="hidden">
+    <div class="modal" id="modal-newtab">
+      <h2>Nowa sesja Claude</h2>
+      <label>Konto</label>
+      <div id="nt-accounts" class="seg"></div>
+      <label>Folder projektu</label>
+      <div class="row">
+        <input id="nt-dir" spellcheck="false">
+        <button class="btn" id="nt-pick">Wybierz…</button>
+      </div>
+      <div id="nt-recent" class="recent"></div>
+      <label>Nazwa taba (opcjonalnie)</label>
+      <input id="nt-title" placeholder="domyślnie nazwa folderu" spellcheck="false">
+      <div class="actions">
+        <button class="btn" data-close>Anuluj</button>
+        <button class="btn primary" id="nt-create">Utwórz</button>
+      </div>
+    </div>
+    <div class="modal" id="modal-switch">
+      <input id="sw-input" placeholder="Przejdź do taba… (nazwa, folder, konto, ostatnie polecenie)" spellcheck="false">
+      <div id="sw-list" class="sw-list"></div>
+      <div class="sw-hint">↑↓ wybór · ⏎ przejdź · Esc zamknij</div>
+    </div>
+    <div class="modal modal-settings" id="modal-settings">
+      <h2>Ustawienia</h2>
+      <div class="set-section">
+        <h3>Motyw</h3>
+        <div id="theme-grid" class="theme-grid"></div>
+        <label class="check" style="margin-top:12px"><input type="checkbox" id="set-auto"> Dopasuj do trybu jasnego/ciemnego macOS</label>
+        <div id="auto-pair" class="auto-pair hidden">
+          <span>Jasny:</span><select id="set-light"></select>
+          <span>Ciemny:</span><select id="set-dark"></select>
+        </div>
+      </div>
+      <div class="set-section">
+        <h3>Terminal</h3>
+        <div class="set-grid">
+          <label for="set-font">Czcionka</label><select id="set-font"></select>
+          <label>Rozmiar</label><div class="set-row"><input type="range" id="set-size" min="9" max="24" step="1"><output id="out-size"></output></div>
+          <label>Odstęp między liniami</label><div class="set-row"><input type="range" id="set-lh" min="1" max="1.6" step="0.05"><output id="out-lh"></output></div>
+          <label>Odstęp między literami</label><div class="set-row"><input type="range" id="set-ls" min="0" max="3" step="0.5"><output id="out-ls"></output></div>
+          <label for="set-cursor">Kursor</label>
+          <div class="set-row"><select id="set-cursor"><option value="block">▮ blok</option><option value="bar">▏ pionowa kreska</option><option value="underline">▁ podkreślenie</option></select>
+            <label class="check"><input type="checkbox" id="set-blink"> miga</label></div>
+          <label for="set-scroll">Historia przewijania</label>
+          <select id="set-scroll"><option value="5000">5 000 linii</option><option value="20000">20 000 linii</option><option value="50000">50 000 linii</option><option value="100000">100 000 linii</option></select>
+          <label>Czytelność</label><label class="check"><input type="checkbox" id="set-contrast"> Rozjaśniaj kolory słabo widoczne na tle</label>
+          <label></label><label class="check"><input type="checkbox" id="set-bold"> Pogrubiony tekst w jaśniejszych kolorach</label>
+          <label>Schowek</label><label class="check"><input type="checkbox" id="set-copysel"> Kopiuj od razu po zaznaczeniu myszą</label>
+          <label for="set-editor">Ścieżki plików</label><select id="set-editor"></select>
+          <div class="note">Kliknięcie ścieżki w terminalu (np. <code>src/app.ts:42</code>) otwiera plik na tej linii. Katalogi otwierają się w Finderze.</div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="set-reset">Przywróć domyślne</button>
+        <span class="spacer"></span>
+        <button class="btn primary" data-close>Gotowe</button>
+      </div>
+    </div>
+    <div class="modal modal-help" id="modal-help">
+      <h2>Jak dodać konto Claude</h2>
+      <p>Każde konto w Hangarze to osobny katalog konfiguracji Claude Code (<code>CLAUDE_CONFIG_DIR</code>). Ma własne logowanie, ustawienia, historię sesji i limity. Dzięki temu np. prywatny Pro i firmowy Team działają obok siebie.</p>
+      <ol>
+        <li>Kliknij <b>+</b> obok „Konta” w lewym panelu (albo Pomoc → Dodaj konto).</li>
+        <li>Wpisz nazwę, np. <code>Work</code>. Katalog uzupełni się sam (<code>~/.claude-work</code>). Jeśli Claude jest już zalogowany na tym Macu, możesz wskazać istniejący katalog, zwykle <code>~/.claude</code>.</li>
+        <li>Wybierz kolor i kliknij <b>Zapisz</b>.</li>
+        <li>Dla nowego katalogu otworzy się tab logowania. Claude zapyta o sposób logowania:
+          <ul>
+            <li><b>Claude account with subscription</b>: plan Pro, Max, Team lub Enterprise,</li>
+            <li><b>Anthropic Console</b>: klucz API, płatność za zużyte tokeny.</li>
+          </ul>
+          Otworzy się przeglądarka. Zaloguj się na <b>właściwe konto</b>, zatwierdź i wróć do Hangaru.</li>
+        <li>Gotowe. Nowe taby tego konta używają tego logowania, a limity 5h/7d pojawią się na dolnym pasku po pierwszej odpowiedzi.</li>
+      </ol>
+      <p class="help-tips"><b>Przydatne:</b><br>
+        • Przelogowanie: prawy klik na konto → „Zaloguj / przeloguj”, albo <code>/login</code> w tabie tego konta.<br>
+        • Dwa konta = dwa różne katalogi. Ten sam katalog oznacza to samo logowanie.<br>
+        • <code>CLAUDE.md</code>, <code>settings.json</code> i serwery MCP konta są w jego katalogu: prawy klik na konto → „Pokaż katalog w Finderze”.<br>
+        • Usunięcie konta: ⚙ przy koncie → Usuń (najpierw zamknij jego taby). Katalog i logowanie zostają na dysku.<br>
+        • Wymagany jest zainstalowany Claude Code: <code>curl -fsSL https://claude.ai/install.sh | bash</code></p>
+      <div class="actions">
+        <span class="spacer"></span>
+        <button class="btn" data-close>Zamknij</button>
+        <button class="btn primary" id="help-add">Dodaj konto…</button>
+      </div>
+    </div>
+    <div class="modal" id="modal-account">
+      <h2 id="ac-heading">Konto</h2>
+      <label>Nazwa</label>
+      <input id="ac-name" placeholder="np. Work" spellcheck="false">
+      <label>Katalog konfiguracji (CLAUDE_CONFIG_DIR)</label>
+      <input id="ac-dir" placeholder="~/.claude-work" spellcheck="false">
+      <p class="help">Każde konto to osobny katalog z własnym logowaniem. Dla nowego katalogu Hangar od razu otworzy tab logowania. Masz już zalogowanego Claude? Wpisz jego katalog, zwykle <code>~/.claude</code>. <a href="#" id="ac-howto">Jak to działa?</a></p>
+      <label>Kolor</label>
+      <div id="ac-colors" class="colors"></div>
+      <div class="actions">
+        <button class="btn danger" id="ac-remove">Usuń</button>
+        <span class="spacer"></span>
+        <button class="btn" data-close>Anuluj</button>
+        <button class="btn primary" id="ac-save">Zapisz</button>
+      </div>
+      <div id="ac-error" class="error"></div>
+    </div>
+  </div>
+  <div id="ctxmenu" class="hidden"></div>
+  <div id="tabcard" class="tabcard hidden"></div>
+
+  <script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
+  <script src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+  <script src="../node_modules/@xterm/addon-web-links/lib/addon-web-links.js"></script>
+  <script src="../node_modules/@xterm/addon-search/lib/addon-search.js"></script>
+  <script src="themes.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

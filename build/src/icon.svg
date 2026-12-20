@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b2a4e"/>
+      <stop offset="0.55" stop-color="#121a33"/>
+      <stop offset="1" stop-color="#0b0f1c"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a1d26"/>
+      <stop offset="1" stop-color="#0e1016"/>
+    </linearGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5d6676"/>
+      <stop offset="0.22" stop-color="#aeb6c4"/>
+      <stop offset="0.5" stop-color="#d9dee7"/>
+      <stop offset="0.78" stop-color="#a3abba"/>
+      <stop offset="1" stop-color="#4e5665"/>
+    </linearGradient>
+    <linearGradient id="metalShade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.25"/>
+      <stop offset="0.6" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000000" stop-opacity="0.25"/>
+    </linearGradient>
+    <linearGradient id="inside" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffd9a0"/>
+      <stop offset="0.35" stop-color="#f0a66a"/>
+      <stop offset="1" stop-color="#8a4a2c"/>
+    </linearGradient>
+    <linearGradient id="spill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffb37a" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffb37a" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="door" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6c7484"/>
+      <stop offset="1" stop-color="#3b414d"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff3e0" stop-opacity="0.95"/>
+      <stop offset="0.4" stop-color="#ffc58f" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#ffc58f" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="beacon" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ff5a5f" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#ff5a5f" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="squircle"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath>
+    <clipPath id="arch"><path d="M180 712 L180 560 A332 290 0 0 1 844 560 L844 712 Z"/></clipPath>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>
+    <radialGradient id="fuselage" cx="0.38" cy="0.3" r="0.8">
+      <stop offset="0" stop-color="#f4f6fa"/>
+      <stop offset="0.55" stop-color="#b9c0cc"/>
+      <stop offset="1" stop-color="#6b7383"/>
+    </radialGradient>
+    <linearGradient id="wing" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e3e7ee"/>
+      <stop offset="1" stop-color="#7d8596"/>
+    </linearGradient>
+    <radialGradient id="engine" cx="0.4" cy="0.35" r="0.75">
+      <stop offset="0" stop-color="#d7dce5"/>
+      <stop offset="1" stop-color="#5d6575"/>
+    </radialGradient>
+    <linearGradient id="planeDark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c3c9d4"/>
+      <stop offset="1" stop-color="#6f7787"/>
+    </linearGradient>
+  </defs>
+
+  <g clip-path="url(#squircle)">
+    <!-- sky + stars -->
+    <rect x="100" y="100" width="824" height="824" fill="url(#sky)"/>
+    <g fill="#ffffff">
+      <circle cx="210" cy="200" r="3" opacity=".8"/><circle cx="330" cy="160" r="2" opacity=".6"/>
+      <circle cx="760" cy="190" r="3" opacity=".75"/><circle cx="860" cy="290" r="2" opacity=".55"/>
+      <circle cx="650" cy="150" r="2" opacity=".5"/><circle cx="160" cy="330" r="2" opacity=".5"/>
+      <circle cx="470" cy="190" r="2.5" opacity=".65"/><circle cx="890" cy="160" r="2" opacity=".5"/>
+    </g>
+
+    <!-- ground -->
+    <rect x="100" y="700" width="824" height="224" fill="url(#ground)"/>
+    <!-- light spilling out of the doors -->
+    <path d="M330 712 L694 712 L900 924 L124 924 Z" fill="url(#spill)"/>
+    <!-- runway centre line -->
+    <g fill="#ffe2b8" opacity=".85">
+      <path d="M505 740 L519 740 L522 772 L502 772 Z"/>
+      <path d="M500 800 L524 800 L529 848 L495 848 Z"/>
+      <path d="M492 880 L532 880 L539 924 L485 924 Z"/>
+    </g>
+
+    <!-- hangar: corrugated arch -->
+    <g clip-path="url(#arch)">
+      <rect x="170" y="260" width="690" height="460" fill="url(#metal)"/>
+      <g stroke="#2d333d" stroke-opacity=".35" stroke-width="5">
+        <line x1="236" y1="260" x2="236" y2="720"/><line x1="292" y1="260" x2="292" y2="720"/>
+        <line x1="348" y1="260" x2="348" y2="720"/><line x1="404" y1="260" x2="404" y2="720"/>
+        <line x1="460" y1="260" x2="460" y2="720"/><line x1="512" y1="260" x2="512" y2="720"/>
+        <line x1="564" y1="260" x2="564" y2="720"/><line x1="620" y1="260" x2="620" y2="720"/>
+        <line x1="676" y1="260" x2="676" y2="720"/><line x1="732" y1="260" x2="732" y2="720"/>
+        <line x1="788" y1="260" x2="788" y2="720"/>
+      </g>
+      <rect x="170" y="260" width="690" height="460" fill="url(#metalShade)"/>
+    </g>
+    <!-- roof edge highlight -->
+    <path d="M180 560 A332 290 0 0 1 844 560" fill="none" stroke="#eef2f8" stroke-opacity=".55" stroke-width="6"/>
+
+    <!-- open doorway with warm interior -->
+    <rect x="318" y="446" width="388" height="266" rx="10" fill="url(#inside)"/>
+    <ellipse cx="512" cy="470" rx="210" ry="70" fill="url(#glow)"/>
+    <!-- ceiling lamps -->
+    <g fill="#fff6e6"><rect x="392" y="458" width="46" height="8" rx="4"/><rect x="489" y="458" width="46" height="8" rx="4"/><rect x="586" y="458" width="46" height="8" rx="4"/></g>
+    <!-- parked inside: a jet seen from the front -->
+    <ellipse cx="512" cy="704" rx="168" ry="10" fill="#3a1d10" opacity=".45"/>
+    <g>
+      <!-- landing gear -->
+      <g stroke="#3b414d" stroke-width="7" stroke-linecap="round">
+        <line x1="512" y1="636" x2="512" y2="684"/>
+        <line x1="478" y1="626" x2="474" y2="684"/>
+        <line x1="546" y1="626" x2="550" y2="684"/>
+      </g>
+      <g fill="#1f232b">
+        <rect x="503" y="676" width="18" height="28" rx="6"/>
+        <rect x="462" y="676" width="24" height="28" rx="6"/>
+        <rect x="538" y="676" width="24" height="28" rx="6"/>
+      </g>
+      <!-- tail fin and stabiliser -->
+      <path d="M503 566 L512 474 L521 566 Z" fill="url(#planeDark)"/>
+      <rect x="452" y="556" width="120" height="9" rx="4.5" fill="url(#planeDark)"/>
+      <!-- wings with a slight upward sweep -->
+      <path d="M476 604 L338 578 Q330 577 331 585 L333 593 Q334 598 342 599 L476 626 Z" fill="url(#wing)"/>
+      <path d="M548 604 L686 578 Q694 577 693 585 L691 593 Q690 598 682 599 L548 626 Z" fill="url(#wing)"/>
+      <!-- engines -->
+      <g>
+        <circle cx="430" cy="630" r="24" fill="url(#engine)"/>
+        <circle cx="430" cy="630" r="15" fill="#161a21"/>
+        <circle cx="430" cy="630" r="5" fill="#8d96a6"/>
+        <circle cx="594" cy="630" r="24" fill="url(#engine)"/>
+        <circle cx="594" cy="630" r="15" fill="#161a21"/>
+        <circle cx="594" cy="630" r="5" fill="#8d96a6"/>
+      </g>
+      <!-- fuselage -->
+      <circle cx="512" cy="606" r="42" fill="url(#fuselage)"/>
+      <!-- cockpit windows -->
+      <path d="M488 590 Q512 578 536 590 L532 598 Q512 590 492 598 Z" fill="#1b2433"/>
+      <path d="M495 589 Q512 582 529 589" stroke="#9fd0ff" stroke-opacity=".55" stroke-width="2.5" fill="none"/>
+      <!-- nose light -->
+      <circle cx="512" cy="628" r="5" fill="#fff6e0"/>
+    </g>
+    <!-- slid-open door leaves -->
+    <rect x="262" y="446" width="62" height="266" fill="url(#door)"/>
+    <rect x="700" y="446" width="62" height="266" fill="url(#door)"/>
+    <g stroke="#2a2f38" stroke-opacity=".6" stroke-width="4">
+      <line x1="283" y1="452" x2="283" y2="708"/><line x1="303" y1="452" x2="303" y2="708"/>
+      <line x1="721" y1="452" x2="721" y2="708"/><line x1="741" y1="452" x2="741" y2="708"/>
+    </g>
+    <!-- door frame / header beam -->
+    <rect x="256" y="430" width="512" height="22" rx="4" fill="#3a404c"/>
+    <rect x="256" y="430" width="512" height="5" rx="2" fill="#8d95a4"/>
+    <!-- base line -->
+    <rect x="168" y="708" width="688" height="10" rx="3" fill="#2a2e38"/>
+
+    <!-- beacon on top of the arch -->
+    <circle cx="512" cy="262" r="44" fill="url(#beacon)"/>
+    <rect x="506" y="262" width="12" height="14" fill="#3a404c"/>
+    <circle cx="512" cy="258" r="12" fill="#ff6b6e"/>
+    <circle cx="509" cy="255" r="4" fill="#ffd6d6"/>
+  </g>
+  <!-- rim -->
+  <rect x="100.5" y="100.5" width="823" height="823" rx="185" fill="none" stroke="#ffffff" stroke-opacity=".08" stroke-width="2"/>
+</svg>
