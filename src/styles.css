@@ -38,7 +38,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 .collapsible { cursor: pointer; margin-top: 10px; }
 .collapsible::before { content: '▾ '; }
 .collapsible.closed::before { content: '▸ '; }
-#accounts { padding: 0 6px; }
+#accounts, #local { padding: 0 6px; }
+.avatar.shell { font-family: Menlo, monospace; font-size: 11px; letter-spacing: -.5px; }
 .account { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 6px; cursor: pointer; position: relative; }
 .account:hover { background: var(--hover); }
 .account.active { background: var(--sel); }

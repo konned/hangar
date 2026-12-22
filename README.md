@@ -20,7 +20,8 @@
 - **Know who needs you.** Status on every tab (working, waiting for a decision, finished), native notifications, unread badges, ⌘J to jump to the next agent that needs attention, and a menu bar icon with every agent's status.
 - **Usage limits at a glance.** The status bar shows the 5-hour and weekly limits of the active account, when they reset, and when you will hit them at the current pace. It also shows how full the context window is.
 - **Keep the Mac awake.** Per tab (☕), optionally only until the agent finishes its task, or app-wide with the screen kept on as well. It keeps working while the app is closed.
-- **HTML artifact panel.** When an agent writes an `.html` file, a side panel previews it and reloads it live.
+- **A plain terminal too.** The "Ten komputer" (this computer) entry in the sidebar opens your normal login shell, without Claude, in a tab or pane next to the agents (⌘⌥T). It survives quitting the app just like the agents.
+- **Artifact panel for HTML and Markdown.** When an agent writes or mentions an `.html` or `.md` file, a side panel previews it (Markdown rendered) and reloads it live. Clicking such a path in the terminal opens it there too.
 - **Clickable file paths.** `src/app.ts:42` in the output opens in your editor at that line (Cursor, VS Code, Windsurf, Zed, Sublime, Xcode or the macOS default app).
 - **16 colour themes** (Dracula, Tokyo Night, Catppuccin, Nord, Gruvbox, Solarized, GitHub…), optionally following macOS light/dark mode. Font options include a bundled JetBrains Mono, plus cursor and spacing settings.
 - **Quick switcher (⌘P), search in the terminal (⌘F), hover cards with each tab's last prompt.**
@@ -71,6 +72,7 @@ npm start             # run in development mode
 | | |
 |---|---|
 | ⌘T / ⌘W / ⌘⇧T | new tab / close / reopen closed |
+| ⌘⌥T | new plain terminal (no Claude) |
 | ⌘1–9, ⌘⇧[ ] | switch tabs |
 | ⌘J | next tab that needs you |
 | ⌘P | quick switcher |

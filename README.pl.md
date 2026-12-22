@@ -18,7 +18,8 @@
 - **Wiesz, kto na ciebie czeka.** Status na każdym tabie (pracuje, czeka na decyzję, skończył), powiadomienia systemowe, licznik nieprzeczytanych, ⌘J do następnego agenta, który cię potrzebuje, oraz ikona w pasku menu ze statusem wszystkich agentów.
 - **Limity pod kontrolą.** Pasek stanu pokazuje limit 5-godzinny i tygodniowy aktywnego konta, godziny resetu i prognozę, kiedy skończy się limit przy obecnym tempie. Do tego zapełnienie kontekstu.
 - **Mac nie zaśnie.** Na tab (☕), opcjonalnie tylko do końca zadania agenta, albo dla całej aplikacji razem z niewygaszaniem ekranu. Działa także przy zamkniętej aplikacji.
-- **Panel artefaktów HTML.** Gdy agent zapisze plik `.html`, panel boczny pokazuje podgląd i odświeża go na żywo.
+- **Zwykły terminal obok agentów.** Pozycja „Ten komputer” w panelu bocznym otwiera twoją zwykłą powłokę, bez Claude, w tabie lub panelu obok agentów (⌘⌥T). Tak jak agenci, przetrwa zamknięcie aplikacji.
+- **Panel artefaktów HTML i Markdown.** Gdy agent zapisze albo wspomni plik `.html` lub `.md`, panel boczny pokazuje podgląd (Markdown wyrenderowany) i odświeża go na żywo. Kliknięcie takiej ścieżki w terminalu też otwiera ją w panelu.
 - **Klikalne ścieżki plików.** `src/app.ts:42` w wyjściu otwiera plik na tej linii w edytorze (Cursor, VS Code, Windsurf, Zed, Sublime, Xcode albo domyślna aplikacja macOS).
 - **16 motywów kolorystycznych** (Dracula, Tokyo Night, Catppuccin, Nord, Gruvbox, Solarized, GitHub…), opcjonalnie zgodnie z trybem jasnym/ciemnym macOS. Do wyboru czcionki (w tym wbudowana JetBrains Mono), kursor i odstępy.
 - **Szybkie przełączanie (⌘P), szukanie w terminalu (⌘F), karty z ostatnim poleceniem po najechaniu na tab.**
@@ -69,6 +70,7 @@ npm start             # uruchomienie w trybie deweloperskim
 | | |
 |---|---|
 | ⌘T / ⌘W / ⌘⇧T | nowy tab / zamknij / przywróć zamknięty |
+| ⌘⌥T | nowy zwykły terminal (bez Claude) |
 | ⌘1–9, ⌘⇧[ ] | przełączanie tabów |
 | ⌘J | następny tab, który na ciebie czeka |
 | ⌘P | szybkie przełączanie |

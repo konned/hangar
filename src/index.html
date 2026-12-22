@@ -14,6 +14,8 @@
       <div class="sidebar-top drag"></div>
       <div class="section-title">KONTA <button class="icon-btn" id="add-account" title="Dodaj konto">＋</button></div>
       <div id="accounts"></div>
+      <div class="section-title">TERMINAL <button class="icon-btn" id="add-shell" title="Nowy zwykły terminal (⌘⌥T)">＋</button></div>
+      <div id="local"></div>
       <div class="section-title collapsible" id="closed-title">OSTATNIO ZAMKNIĘTE</div>
       <div id="closed"></div>
       <div id="caf-info" class="caf-info hidden" title="Kliknij taba z ☕, aby do niego przejść">
@@ -86,15 +88,15 @@
           <button class="icon-btn no-drag" id="ar-hide" title="Zsuń panel (⌘⇧A)">⟫</button>
         </header>
         <div class="ar-bar">
-          <input id="ar-input" placeholder="Ścieżka do .html albo URL — Enter" spellcheck="false">
+          <input id="ar-input" placeholder="Ścieżka do .html / .md albo URL — Enter" spellcheck="false">
           <button class="btn small" id="ar-pick" title="Wybierz plik (⌘O)">Plik…</button>
-          <button class="pill" id="ar-auto" title="Automatycznie wysuwaj panel, gdy Claude zapisze plik .html">auto</button>
+          <button class="pill" id="ar-auto" title="Automatycznie wysuwaj panel, gdy Claude zapisze plik .html lub .md">auto</button>
         </div>
         <div class="ar-body" id="ar-body">
           <div class="ar-empty" id="ar-empty">
             <div class="empty-logo">◧</div>
             <div>Brak artefaktów w tym tabie</div>
-            <div class="help">Gdy Claude zapisze plik <code>.html</code>, pojawi się tutaj.<br>Możesz też upuścić plik albo wkleić ścieżkę / URL powyżej.</div>
+            <div class="help">Gdy Claude zapisze albo wspomni plik <code>.html</code> lub <code>.md</code>, pojawi się tutaj. Kliknięcie takiej ścieżki w terminalu też go tu otwiera.<br>Możesz też upuścić plik albo wkleić ścieżkę / URL powyżej.</div>
           </div>
         </div>
       </div>
@@ -191,9 +193,9 @@
       <h2 id="ac-heading">Konto</h2>
       <label>Nazwa</label>
       <input id="ac-name" placeholder="np. Work" spellcheck="false">
-      <label>Katalog konfiguracji (CLAUDE_CONFIG_DIR)</label>
-      <input id="ac-dir" placeholder="~/.claude-work" spellcheck="false">
-      <p class="help">Każde konto to osobny katalog z własnym logowaniem. Dla nowego katalogu Hangar od razu otworzy tab logowania. Masz już zalogowanego Claude? Wpisz jego katalog, zwykle <code>~/.claude</code>. <a href="#" id="ac-howto">Jak to działa?</a></p>
+      <label class="claude-only">Katalog konfiguracji (CLAUDE_CONFIG_DIR)</label>
+      <input id="ac-dir" class="claude-only" placeholder="~/.claude-work" spellcheck="false">
+      <p class="help claude-only">Każde konto to osobny katalog z własnym logowaniem. Dla nowego katalogu Hangar od razu otworzy tab logowania. Masz już zalogowanego Claude? Wpisz jego katalog, zwykle <code>~/.claude</code>. <a href="#" id="ac-howto">Jak to działa?</a></p>
       <label>Kolor</label>
       <div id="ac-colors" class="colors"></div>
       <div class="actions">

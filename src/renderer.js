@@ -100,6 +100,8 @@ function filePathLinks(term, tabId) {
             text: f.p, decorations: { underline: true, pointerCursor: true },
             activate: ev => {
               if (term.hasSelection()) return;
+              // .html / .md → the artifact panel (⇧-click: editor, ⌥-click: Finder)
+              if (!hit.dir && /\.(html?|md|markdown)$/i.test(hit.abs) && !(ev && (ev.altKey || ev.shiftKey))) { openArtifact(hit.abs, tabId); return; }
               deck.openPath({ abs: hit.abs, dir: hit.dir, line: f.line, col: f.col, editor: ev && ev.altKey ? 'finder' : SETTINGS.editor })
                 .then(r => { if (r && r.error) flash('#sb-status', r.error); });
             },
@@ -232,6 +234,18 @@ deck.onExit((id, code) => {
   if (!t) return;
   t.exited = true;
   t.started = false;
+  const tab = S.tabs.find(x => x.id === id);
+  if (shellTab(tab)) {
+    t.term.write(`\r\n\x1b[2m[Terminal zakończony (kod ${code})] — Enter, aby otworzyć nowy\x1b[0m\r\n`);
+    const old = t.host.querySelector('.exit-banner'); if (old) old.remove();
+    const b = el('div', 'exit-banner');
+    b.append(el('span', null, 'Terminal zakończony.'));
+    const again = el('button', 'btn primary', 'Otwórz ponownie'); again.onclick = () => restart(id, true);
+    const close = el('button', 'btn', 'Zamknij tab'); close.onclick = () => deck.closeTab(id);
+    b.append(again, close);
+    showExitBanner(t, b);
+    return;
+  }
   const missing = code === 127; // the shell could not find `claude`
   t.term.write(missing
     ? '\r\n\x1b[2m[Brak Claude Code] — po instalacji naciśnij Enter, aby spróbować ponownie\x1b[0m\r\n'
@@ -249,6 +263,10 @@ deck.onExit((id, code) => {
     const fresh = el('button', 'btn', 'Nowa rozmowa'); fresh.onclick = () => restart(id, true);
     b.append(again, fresh);
   }
+  showExitBanner(t, b);
+});
+
+function showExitBanner(t, b) {
   t.host.appendChild(b);
   // make room for the bar below the text instead of covering the last lines
   t.host.style.setProperty('--exit-h', `${b.offsetHeight + 14}px`);
@@ -259,7 +277,7 @@ deck.onExit((id, code) => {
     const h = `${b.offsetHeight + 14}px`;
     if (t.host.style.getPropertyValue('--exit-h') !== h) { t.host.style.setProperty('--exit-h', h); safeFit(t); t.term.scrollToBottom(); }
   }).observe(b);
-});
+}
 
 // ---------------------------------------------------------------------------
 // Panes (split view, like tmux): several terminals on screen at once
@@ -499,6 +517,19 @@ function dragGutter(e, key, i, size) {
 // Rendering chrome
 // ---------------------------------------------------------------------------
 const account = id => S.accounts.find(a => a.id === id);
+const isShell = a => !!a && a.kind === 'shell';
+const shellTab = tab => !!tab && isShell(account(tab.accountId));
+const claudeAccounts = () => S.accounts.filter(a => !isShell(a));
+const localAccount = () => S.accounts.find(isShell);
+const shellName = () => (S.shell || 'zsh').split('/').pop();
+function newShellTab() {
+  const a = localAccount(); if (!a) return;
+  const cur = S.tabs.find(t => t.id === S.activeTabId);
+  deck.createTab({ accountId: a.id, cwd: cur ? cur.cwd : S.homedir });
+}
+const statusText = tab => (tab.unread === 'waiting' ? 'czeka na decyzję'
+  : tab.status === 'working' && tab.bgTasks ? `pracuje w tle (${tab.bgTasks} ${tab.bgTasks === 1 ? 'zadanie' : tab.bgTasks < 5 ? 'zadania' : 'zadań'})`
+    : STATUS_TEXT[tab.status] || '');
 const statusClass = tab => (tab.unread ? 'st-unread' : `st-${tab.status || 'sleeping'}`);
 const STATUS_TEXT = { sleeping: 'uśpiony (otwórz, aby wznowić)', starting: 'uruchamianie…', idle: 'gotowy', working: 'pracuje…', done: 'odpowiedział', waiting: 'czeka na decyzję', exited: 'zakończony' };
 
@@ -519,6 +550,7 @@ function render() {
 function renderAccounts() {
   const box = $('#accounts');
   box.replaceChildren();
+  $('#local').replaceChildren();
   for (const a of S.accounts) {
     const tabs = S.tabs.filter(t => t.accountId === a.id);
     const unread = tabs.filter(t => t.unread).length;
@@ -527,7 +559,11 @@ function renderAccounts() {
     const av = el('div', 'avatar', a.name.charAt(0).toUpperCase());
     av.style.background = a.color;
     const meta = el('div', 'meta');
-    meta.append(el('div', 'name', a.name), el('div', 'sub', `${a.configDir}${working ? ` · ${working} pracuje` : ''}`));
+    if (isShell(a)) {
+      av.textContent = '>_'; av.classList.add('shell');
+      meta.append(el('div', 'name', a.name), el('div', 'sub', `zwykły terminal (${shellName()})`));
+      item.title = 'Zwykły terminal na tym komputerze, bez Claude (⌘⌥T: nowy)';
+    } else meta.append(el('div', 'name', a.name), el('div', 'sub', `${a.configDir}${working ? ` · ${working} pracuje` : ''}`));
     const lim = S.limits && S.limits[a.id];
     if (lim && (lim.fiveHour || lim.sevenDay)) {
       const row = el('div', 'limits');
@@ -548,7 +584,18 @@ function renderAccounts() {
     gear.title = 'Edytuj konto';
     gear.onclick = e => { e.stopPropagation(); openAccountModal(a); };
     item.append(gear);
-    item.onclick = () => deck.selectAccount(a.id);
+    item.onclick = () => { if (isShell(a) && !tabs.length) newShellTab(); else deck.selectAccount(a.id); };
+    if (isShell(a)) {
+      gear.title = 'Zmień nazwę lub kolor';
+      item.oncontextmenu = e => contextMenu(e, [
+        ['Nowy terminal', () => newShellTab()],
+        ['Nowy terminal w folderze…', () => openNewTab(a.id)],
+        null,
+        ['Edytuj…', () => openAccountModal(a)],
+      ]);
+      $('#local').append(item);
+      continue;
+    }
     item.oncontextmenu = e => contextMenu(e, [
       ['Nowa sesja na tym koncie', () => openNewTab(a.id)],
       ['Zaloguj / przeloguj (/login)', () => loginTab(a)],
@@ -595,14 +642,22 @@ function renderTabs() {
     node.ondblclick = () => startRename(tab.id);
     node.oncontextmenu = e => contextMenu(e, [
       ['Zmień nazwę', () => startRename(tab.id)],
-      ['Duplikuj (nowa sesja w tym folderze)', () => deck.createTab({ accountId: tab.accountId, cwd: tab.cwd })],
-      ['Przenieś na konto…', null, S.accounts.filter(a => a.id !== tab.accountId).map(a => [a.name, () => moveToAccount(tab, a)])],
-      null,
-      ['Wznów sesję (restart procesu)', () => restart(tab.id, false)],
-      ['Nowa rozmowa w tym tabie', () => restart(tab.id, true)],
+      ...(shellTab(tab) ? [
+        ['Duplikuj (nowy terminal w tym folderze)', () => deck.createTab({ accountId: tab.accountId, cwd: tab.cwd })],
+        ['Otwórz Claude w tym folderze…', null, claudeAccounts().map(a => [a.name, () => moveToAccount(tab, a)])],
+        null,
+        ['Uruchom terminal ponownie', () => restart(tab.id, true)],
+      ] : [
+        ['Duplikuj (nowa sesja w tym folderze)', () => deck.createTab({ accountId: tab.accountId, cwd: tab.cwd })],
+        ['Przenieś na konto…', null, claudeAccounts().filter(a => a.id !== tab.accountId).map(a => [a.name, () => moveToAccount(tab, a)])],
+        ['Terminal w tym folderze', () => { const a = localAccount(); if (a) deck.createTab({ accountId: a.id, cwd: tab.cwd }); }],
+        null,
+        ['Wznów sesję (restart procesu)', () => restart(tab.id, false)],
+        ['Nowa rozmowa w tym tabie', () => restart(tab.id, true)],
+      ]),
       ...(tab.caffeinate ? [['Wyłącz caffeinate (pozwól usypiać)', () => deck.setCaffeinate(tab.id, false)]]
         : [['☕ Nie usypiaj komputera', () => deck.setCaffeinate(tab.id, true)], ['☕ Nie usypiaj do końca zadania', () => deck.setCaffeinate(tab.id, 'work')]]),
-      ['Kopiuj ID sesji', () => deck.copy(tab.sessionId)],
+      ...(shellTab(tab) ? [] : [['Kopiuj ID sesji', () => deck.copy(tab.sessionId)]]),
       ['Pokaż folder w Finderze', () => deck.reveal(tab.cwd)],
       null,
       ['Zamknij tab', () => deck.closeTab(tab.id)],
@@ -652,8 +707,8 @@ function renderStatusbar() {
   $('#sb-account').replaceChildren(chip);
   $('#sb-cwd').textContent = tab ? tab.cwd.replace(S.homedir, '~') : '';
   $('#sb-title').textContent = tab ? tab.termTitle || '' : '';
-  $('#sb-session').textContent = tab ? `sesja ${tab.sessionId.slice(0, 8)}` : '';
-  $('#sb-status').textContent = tab ? (tab.unread === 'waiting' ? 'czeka na decyzję' : STATUS_TEXT[tab.status] || '') : '';
+  $('#sb-session').textContent = tab && !shellTab(tab) ? `sesja ${tab.sessionId.slice(0, 8)}` : '';
+  $('#sb-status').textContent = tab ? statusText(tab) : '';
   const u = tab && tab.usage;
   const us = $('#sb-usage');
   us.replaceChildren();
@@ -801,8 +856,8 @@ function showTabCard(id, node) {
     head.append(el('span', `status ${statusClass(tab)}`), el('b', null, tab.title));
     c.append(head);
     const row = (k, v, cls) => { if (!v) return; const r = el('div', `tc-row${cls ? ` ${cls}` : ''}`); r.append(el('span', 'k', k), el('span', 'v', v)); c.append(r); };
-    row('Status', tab.unread === 'waiting' ? 'czeka na decyzję' : STATUS_TEXT[tab.status]);
-    row('Konto', a && a.name);
+    row('Status', statusText(tab));
+    row(isShell(a) ? 'Typ' : 'Konto', isShell(a) ? `terminal (${shellName()})` : a && a.name);
     row('Folder', tab.cwd.replace(S.homedir, '~'));
     if (tab.lastPrompt) { const p = el('div', 'tc-prompt', tab.lastPrompt); c.append(el('div', 'tc-label', 'Ostatnie polecenie'), p); }
     if (tab.termTitle && tab.termTitle !== tab.title) row('Teraz', tab.termTitle);
@@ -1034,11 +1089,12 @@ let acEditing = null; let acColor = null;
 function openAccountModal(a) {
   acEditing = a || null;
   acColor = a ? a.color : COLORS[S.accounts.length % COLORS.length];
-  $('#ac-heading').textContent = a ? `Konto: ${a.name}` : 'Nowe konto Claude';
+  $('#ac-heading').textContent = isShell(a) ? 'Terminal lokalny' : a ? `Konto: ${a.name}` : 'Nowe konto Claude';
+  document.querySelectorAll('#modal-account .claude-only').forEach(n => n.classList.toggle('hidden', isShell(a)));
   $('#ac-name').value = a ? a.name : '';
   $('#ac-dir').value = a ? a.configDir : '';
   $('#ac-error').textContent = '';
-  $('#ac-remove').classList.toggle('hidden', !a);
+  $('#ac-remove').classList.toggle('hidden', !a || isShell(a));
   const box = $('#ac-colors');
   const draw = () => {
     box.replaceChildren();
@@ -1079,6 +1135,7 @@ async function loginTab(a) {
 }
 
 $('#add-account').onclick = () => openAccountModal(null);
+$('#add-shell').onclick = () => newShellTab();
 $('#open-settings').onclick = () => openSettings();
 
 // ---------------------------------------------------------------------------
@@ -1189,6 +1246,7 @@ deck.onMenu(async action => {
     case 'settings': openSettings(); break;
     case 'help-accounts': openModal('modal-help'); break;
     case 'add-account': openAccountModal(null); break;
+    case 'new-shell': newShellTab(); break;
     case 'quick-tab': { const cur = S.tabs.find(t => t.id === S.activeTabId); deck.createTab({ accountId: S.activeAccountId, cwd: cur ? cur.cwd : S.homedir }); break; }
     case 'close-tab': if (modalOpen) closeModal(); else if (S.activeTabId) deck.closeTab(S.activeTabId); break;
     case 'reopen-tab': deck.reopenTab(); break;
@@ -1328,21 +1386,30 @@ function show(src) {
     wv.setAttribute('partition', 'persist:artifacts');
     $('#ar-body').appendChild(wv);
   }
-  wv.setAttribute('src', toUrl(src));
   deck.watchArtifact(src);
+  load(src);
+}
+
+const isMdSrc = s => /\.(md|markdown)$/i.test(s || '') && !/^https?:/i.test(s);
+// Markdown is rendered to HTML by the main process on every load, so edits show up on reload
+async function load(src) {
+  const url = isMdSrc(src) ? await deck.artifactUrl(src) : toUrl(src);
+  if (!wv || wvSrc !== src) return;
+  wv.setAttribute('src', url || toUrl(src));
 }
 
 function reloadArtifact() {
   if (!wv) return;
+  if (isMdSrc(wvSrc)) { load(wvSrc); return; }
   try { wv.reloadIgnoringCache(); } catch (_) { wv.setAttribute('src', toUrl(wvSrc)); }
 }
 
-async function openArtifact(src) {
-  const tab = curTab();
+async function openArtifact(src, tabId) {
+  const tab = (tabId && S.tabs.find(t => t.id === tabId)) || curTab();
   if (!tab || !src) return;
   src = src.trim().replace(/^~(?=\/|$)/, S.homedir);
   if (!/^(https?|file):\/\//i.test(src) && !src.startsWith('/')) {
-    if (/^(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(src) || /^[\w-]+(\.[\w-]+)+(:\d+)?(\/|$)/.test(src) && !/\.html?$/i.test(src)) src = `http://${src}`;
+    if (/^(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(src) || /^[\w-]+(\.[\w-]+)+(:\d+)?(\/|$)/.test(src) && !/\.(html?|md|markdown)$/i.test(src)) src = `http://${src}`;
     else src = `${tab.cwd.replace(/\/$/, '')}/${src}`;
   }
   await deck.openArtifact(tab.id, src);

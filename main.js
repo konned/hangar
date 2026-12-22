@@ -6,6 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const http = require('http');
 const crypto = require('crypto');
+const { marked } = require('marked');
 const net = require('net');
 const { spawn: spawnProc } = require('child_process');
 const pty = require('node-pty');
@@ -70,6 +71,9 @@ function tryRead(file) {
   return null;
 }
 
+const LOCAL_ID = 'local';
+const isShell = a => !!a && a.kind === 'shell';
+
 function detectAccounts() {
   const accounts = [];
   const add = (name, configDir) => accounts.push({
@@ -101,6 +105,8 @@ function loadState() {
   }
   s.closedTabs = s.closedTabs || [];
   s.recentDirs = s.recentDirs || [];
+  // the plain terminal ("Ten komputer"): always present, shown in its own sidebar section
+  if (!s.accounts.some(isShell)) s.accounts.push({ id: LOCAL_ID, kind: 'shell', name: 'Ten komputer', configDir: '', color: '#8a8f98' });
   if (!s.activeAccountId || !s.accounts.find(a => a.id === s.activeAccountId)) s.activeAccountId = s.accounts[0] && s.accounts[0].id;
   return s;
 }
@@ -138,6 +144,7 @@ function publicState() {
       return { ...t, status: r.status || 'sleeping', usage: usage.get(t.id) || null, detached: r.kind === 'holder' };
     }),
     homedir: HOME,
+    shell: process.env.SHELL || '/bin/zsh',
     caffeinateActive: caffeinateOn(),
     displayActive: keeperState().display,
     quitWhenIdle,
@@ -264,7 +271,7 @@ IN=$(cat)
 D=$(dirname "$CLAUDE_DECK_EP")
 case "$EV" in
   UserPromptSubmit) ST=working ;;
-  Stop) ST=done ;;
+  Stop) case "$IN" in *'"background_tasks":[{'*'"status":"running"'*) ST=working; BG=1 ;; *) ST=done ;; esac ;;
   SessionStart) ST=idle ;;
   Notification) case "$IN" in *idle_prompt*|*"waiting for your input"*) ST= ;; *) ST=waiting ;; esac ;;
   *) ST= ;;
@@ -272,10 +279,10 @@ esac
 if [ -n "$ST" ]; then mkdir -p "$D/status"; printf '%s %s\n' "$ST" "$(date +%s)" > "$D/status/$CLAUDE_DECK_TAB"; fi
 # "don't sleep until this task is done" ends with the task, even when the app is closed
 F="$D/caffeinate/$CLAUDE_DECK_TAB.json"
-if [ "$EV" = Stop ] && [ -f "$F" ] && grep -q '"work"' "$F"; then rm -f "$F"; fi
+if [ "$EV" = Stop ] && [ -z "$BG" ] && [ -f "$F" ] && grep -q '"work"' "$F"; then rm -f "$F"; fi
 ${EP_READ}
 if [ -n "$EP" ] && printf '%s' "$IN" | curl -sf -m 3 -X POST -H 'Content-Type: application/json' --data-binary @- ${EP_URL('$EV')} >/dev/null 2>&1; then exit 0; fi
-case "$EV" in PostToolUse) case "$IN" in *.htm*) ;; *) exit 0 ;; esac ;; esac
+case "$EV" in PostToolUse) case "$IN" in *.htm*|*.md*|*.markdown*) ;; *) exit 0 ;; esac ;; esac
 mkdir -p "$D/spool"
 printf '%s' "$IN" > "$D/spool/$(date +%s)-$$-$CLAUDE_DECK_TAB-$EV.json"
 exit 0
@@ -461,12 +468,32 @@ function handleHook(tabId, event, payload) {
   }
   if (payload.cwd && payload.cwd !== tab.cwd && fs.existsSync(payload.cwd)) { tab.cwd = payload.cwd; changed = true; }
 
+  // Background work (Bash/agents run in the background): the main turn ends with Stop, but the task keeps going.
+  // When it finishes, Claude starts a new turn by itself with a <task-notification> prompt, and Stops again.
+  const bgRunning = event === 'Stop' && Array.isArray(payload.background_tasks)
+    ? payload.background_tasks.filter(b => b && b.status === 'running').length : 0;
+
+  if (event === 'Stop' && payload.last_assistant_message && collectMentions(tab, payload.last_assistant_message)) changed = true;
+
   if (event === 'UserPromptSubmit') {
+    if (!replay) turnStart.set(tabId, Date.now());
     setStatus(tabId, 'working');
-    tab.lastPrompt = String(payload.prompt || '').slice(0, 200);
-    tab.unread = false;
+    if (/^\s*<task-notification>/.test(String(payload.prompt || ''))) {
+      // not the user's prompt: a background task reporting back; keep the last real prompt and unread state
+    } else {
+      tab.lastPrompt = String(payload.prompt || '').slice(0, 200);
+      tab.unread = false;
+      tab.bgTasks = 0; // set again by the next Stop if something is still running
+    }
+    changed = true;
+  } else if (event === 'Stop' && bgRunning) {
+    // still working in the background: no "done", no green dot, no notification, caffeinate stays on
+    setStatus(tabId, 'working');
+    tab.bgTasks = bgRunning;
+    tab.lastActivity = Date.now();
     changed = true;
   } else if (event === 'Stop') {
+    tab.bgTasks = 0;
     setStatus(tabId, 'done');
     tab.lastActivity = Date.now();
     if (tab.caffeinate === 'work') {
@@ -492,7 +519,7 @@ function handleHook(tabId, event, payload) {
     changed = true;
   } else if (event === 'PostToolUse') {
     const fp = payload.tool_input && payload.tool_input.file_path;
-    if (fp && /\.html?$/i.test(fp)) {
+    if (fp && ARTIFACT_FILE.test(fp)) {
       const abs = path.isAbsolute(fp) ? fp : path.resolve(expand(tab.cwd), fp);
       addArtifact(tab, abs);
       send('artifact:changed', abs);
@@ -553,7 +580,7 @@ function buildEnv(tab, account) {
   for (const k of Object.keys(env)) {
     if (k === 'CLAUDECODE' || k.startsWith('CLAUDE_CODE_') || k === 'CLAUDE_CONFIG_DIR' || k.startsWith('ELECTRON_')) delete env[k];
   }
-  const cfg = expand(account.configDir);
+  const cfg = isShell(account) ? null : expand(account.configDir);
   // ~/.claude is Claude Code's built-in default; only set the var for other dirs
   if (cfg && path.resolve(cfg) !== path.join(HOME, '.claude')) env.CLAUDE_CONFIG_DIR = cfg;
   env.TERM = 'xterm-256color';
@@ -564,7 +591,7 @@ function buildEnv(tab, account) {
   delete env.CLAUDE_DECK_PORT; delete env.CLAUDE_DECK_TOKEN;
   env.CLAUDE_DECK_EP = ENDPOINT_FILE;
   env.CLAUDE_DECK_TAB = tab.id;
-  const own = accountStatusLine(cfg || path.join(HOME, '.claude'));
+  const own = !isShell(account) && accountStatusLine(cfg || path.join(HOME, '.claude'));
   if (own) env.SOLARIS_STATUSLINE_ORIG = own; else delete env.SOLARIS_STATUSLINE_ORIG;
   return env;
 }
@@ -780,24 +807,28 @@ async function startPty(tabId, cols, rows) {
     }
 
     const account = getAccount(tab.accountId) || state.accounts[0];
-    const resume = tab.sessionId && transcriptExists(account, tab.sessionId);
+    const shellTab = isShell(account);
+    const resume = !shellTab && tab.sessionId && transcriptExists(account, tab.sessionId);
     if (!tab.sessionId) tab.sessionId = crypto.randomUUID();
+    tab.bgTasks = 0; // a new process: its background tasks (if any) died with the old one
     const claudeArgs = [resume ? '--resume' : '--session-id', tab.sessionId, '--settings', HOOKS_FILE, ...(tab.extraArgs || [])];
     const spec = {
       file: process.env.SHELL || '/bin/zsh',
-      args: ['-l', '-i', '-c', `${CLAUDE_MISSING_GUARD}exec claude ${claudeArgs.map(shQuote).join(' ')}`],
+      // a plain terminal: the user's login shell, nothing else
+      args: shellTab ? ['-l', '-i'] : ['-l', '-i', '-c', `${CLAUDE_MISSING_GUARD}exec claude ${claudeArgs.map(shQuote).join(' ')}`],
       cwd: fs.existsSync(expand(tab.cwd)) ? expand(tab.cwd) : HOME,
       env: buildEnv(tab, account), cols: cols || 120, rows: rows || 32,
     };
-    send('pty:data', tabId, `\x1b[2m${resume ? '↻ Wznawiam sesję' : '＋ Nowa sesja'} ${tab.sessionId} · ${account.name} · ${spec.cwd}\x1b[0m\r\n`);
+    if (!shellTab) send('pty:data', tabId, `\x1b[2m${resume ? '↻ Wznawiam sesję' : '＋ Nowa sesja'} ${tab.sessionId} · ${account.name} · ${spec.cwd}\x1b[0m\r\n`);
 
     let h = null;
     if (process.env.SOLARIS_NO_HOLDER !== '1') { try { h = await spawnHolder(tabId, spec); } catch (_) { h = null; } }
     if (h) {
-      attachHolder(tabId, h.conn, h.sock, '');
+      const r = attachHolder(tabId, h.conn, h.sock, '');
+      if (shellTab) r.status = 'idle'; // no Claude hooks report in from a plain shell
       tab.holder = h.sock;
     } else {
-      try { startLocal(tabId, spec); } catch (e) {
+      try { const r = startLocal(tabId, spec); if (shellTab) r.status = 'idle'; } catch (e) {
         send('pty:data', tabId, `\r\n\x1b[31mNie udało się uruchomić: ${e.message}\x1b[0m\r\n`);
         return;
       }
@@ -930,13 +961,82 @@ function reopenTab(id) {
 // ---------------------------------------------------------------------------
 const isUrl = s => /^(https?|file):\/\//i.test(s);
 
-function addArtifact(tab, src) {
+const ARTIFACT_FILE = /\.(html?|md|markdown)$/i;
+const isMd = s => /\.(md|markdown)$/i.test(s) && !/^https?:/i.test(s);
+
+// activate: false = only put it on the list (a file the agent merely mentioned), keep showing the current one
+function addArtifact(tab, src, { activate = true } = {}) {
   src = isUrl(src) ? src : path.resolve(expand(src));
   const list = (tab.artifacts || []).filter(a => a.src !== src);
   const title = isUrl(src) ? src.replace(/^\w+:\/\//, '') : path.basename(src);
   tab.artifacts = [{ src, title, addedAt: Date.now() }, ...list].slice(0, 25);
-  tab.activeArtifact = src;
+  if (activate || !tab.activeArtifact || !tab.artifacts.some(a => a.src === tab.activeArtifact)) tab.activeArtifact = src;
 }
+
+// .html / .md files named in Claude's reply ("Zapisałem raport w docs/raport.md"), existing ones only
+function mentionedArtifacts(text, cwd) {
+  if (!text) return [];
+  const base = expand(cwd) || HOME;
+  const cands = [];
+  for (const m of String(text).matchAll(/`([^`\n]+?\.(?:html?|md|markdown))(?::\d+)*`/gi)) cands.push(m[1]);
+  for (const m of String(text).matchAll(/(?:file:\/\/)?([~\w./@+-][^\s`'"()<>[\]|*]*?\.(?:html?|md|markdown))(?![\w/-])/gi)) cands.push(m[1]);
+  const out = [];
+  for (let p of cands) {
+    p = p.trim();
+    if (/^[a-z]+:\/\//i.test(p) || /^www\./i.test(p)) continue; // web links
+    const abs = p.startsWith('~') ? expand(p) : path.resolve(base, p);
+    if (out.includes(abs)) continue;
+    try { if (!fs.statSync(abs).isFile()) continue; } catch (_) { continue; }
+    out.push(abs);
+    if (out.length >= 10) break;
+  }
+  return out;
+}
+
+const turnStart = new Map(); // tabId -> when the current turn began (to tell files written now from old ones)
+function collectMentions(tab, text) {
+  const found = mentionedArtifacts(text, tab.cwd);
+  if (!found.length) return false;
+  const since = (turnStart.get(tab.id) || Date.now() - 15 * 60e3) - 5000;
+  let fresh = null;
+  for (const p of found.slice().reverse()) addArtifact(tab, p, { activate: false }); // first mentioned ends up on top
+  for (const p of found) { try { if (fs.statSync(p).mtimeMs >= since) { fresh = p; break; } } catch (_) {} }
+  if (fresh) {
+    // written or changed in this turn: show it (and slide the panel out if "auto" is on)
+    tab.activeArtifact = fresh;
+    send('artifact:changed', fresh);
+    send('artifact:auto', tab.id, fresh);
+  }
+  return true;
+}
+
+// Markdown is shown as a rendered page: converted to HTML in the data folder, re-rendered on every (re)load
+const MD_DIR = path.join(DATA_DIR, 'md-view');
+const escHtml = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const MD_CSS = `:root{color-scheme:light dark;--fg:#1f2328;--bg:#fff;--muted:#59636e;--border:#d1d9e0;--code:#f6f8fa;--link:#0969da}
+@media (prefers-color-scheme:dark){:root{--fg:#e6edf3;--bg:#0d1117;--muted:#9198a1;--border:#3d444d;--code:#151b23;--link:#4493f8}}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:880px;margin:0 auto;padding:28px 32px 60px}
+h1,h2{border-bottom:1px solid var(--border);padding-bottom:.3em}h1,h2,h3,h4{margin:1.4em 0 .6em;line-height:1.25}h1:first-child{margin-top:0}
+a{color:var(--link)}code{font:12.5px/1.5 Menlo,monospace;background:var(--code);padding:.15em .35em;border-radius:5px}
+pre{background:var(--code);padding:14px 16px;border-radius:8px;overflow:auto}pre code{padding:0;background:none}
+blockquote{margin:0;padding:0 1em;color:var(--muted);border-left:.25em solid var(--border)}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--border);padding:6px 13px}tr:nth-child(2n){background:var(--code)}
+img{max-width:100%}hr{border:0;border-top:1px solid var(--border);margin:24px 0}li+li{margin-top:.25em}
+.meta{color:var(--muted);font-size:12px;margin-bottom:18px}`;
+function renderMarkdown(src) {
+  fs.mkdirSync(MD_DIR, { recursive: true });
+  const out = path.join(MD_DIR, `${crypto.createHash('sha1').update(src).digest('hex').slice(0, 16)}.html`);
+  let body;
+  try {
+    const text = fs.readFileSync(src, 'utf8').replace(/^---\n[\s\S]*?\n---\n/, ''); // front matter
+    body = marked.parse(text, { gfm: true });
+  } catch (e) { body = `<p>Nie udało się odczytać pliku: ${escHtml(e.message)}</p>`; }
+  const baseHref = `file://${path.dirname(src).split('/').map(encodeURIComponent).join('/')}/`;
+  fs.writeFileSync(out, `<!DOCTYPE html><html><head><meta charset="utf-8"><base href="${escHtml(baseHref)}"><title>${escHtml(path.basename(src))}</title><style>${MD_CSS}</style></head><body><main><div class="meta">${escHtml(src.replace(HOME, '~'))}</div>${body}</main></body></html>`);
+  return `file://${out.split('/').map(encodeURIComponent).join('/')}`;
+}
+ipcMain.handle('artifact:url', (_e, src) => (typeof src === 'string' && isMd(src) && path.isAbsolute(src) && fs.existsSync(src) ? renderMarkdown(src) : null));
 
 let watched = null; // { file, watcher, timer }
 function watchArtifact(src) {
@@ -978,7 +1078,7 @@ ipcMain.handle('artifact:reveal', (_e, src) => { if (!isUrl(src)) shell.showItem
 ipcMain.handle('dialog:pickHtml', async (_e, start) => {
   const r = await dialog.showOpenDialog(win, {
     properties: ['openFile'], defaultPath: expand(start) || HOME,
-    filters: [{ name: 'HTML', extensions: ['html', 'htm'] }, { name: 'Wszystkie', extensions: ['*'] }],
+    filters: [{ name: 'HTML i Markdown', extensions: ['html', 'htm', 'md', 'markdown'] }, { name: 'Wszystkie', extensions: ['*'] }],
   });
   return r.canceled ? null : r.filePaths[0];
 });
@@ -1098,6 +1198,13 @@ ipcMain.handle('account:select', (_e, id) => {
   commit();
 });
 ipcMain.handle('account:save', (_e, acc) => {
+  const cur = acc.id && getAccount(acc.id);
+  if (isShell(cur)) {
+    if (!acc.name || !acc.name.trim()) return { error: 'Podaj nazwę' };
+    Object.assign(cur, { name: acc.name.trim(), color: acc.color || cur.color });
+    commit();
+    return { ok: true };
+  }
   const configDir = (acc.configDir || '').trim();
   if (!acc.name || !configDir) return { error: 'Podaj nazwę i katalog konfiguracji' };
   if (acc.id) {
@@ -1114,8 +1221,9 @@ ipcMain.handle('account:save', (_e, acc) => {
   return { ok: true, fresh: !acc.id && fresh };
 });
 ipcMain.handle('account:remove', (_e, id) => {
+  if (isShell(getAccount(id))) return { error: 'Terminalu lokalnego nie da się usunąć' };
   if (state.tabs.some(t => t.accountId === id)) return { error: 'Najpierw zamknij taby tego konta' };
-  if (state.accounts.length <= 1) return { error: 'Musi zostać co najmniej jedno konto' };
+  if (state.accounts.filter(a => !isShell(a)).length <= 1) return { error: 'Musi zostać co najmniej jedno konto' };
   state.accounts = state.accounts.filter(a => a.id !== id);
   if (state.activeAccountId === id) state.activeAccountId = state.accounts[0].id;
   commit();
@@ -1237,7 +1345,7 @@ function updateTray() {
     if (lim) items.push({ label: lim, enabled: false });
     for (const t of tabs) {
       const k = kind(t);
-      items.push({ label: `${TRAY_ICON[k] || '⚪'}  ${t.title}  —  ${TRAY_TEXT[k] || ''}${t.caffeinate ? '  ☕' : ''}`, click: () => showTab(t.id) });
+      items.push({ label: `${TRAY_ICON[k] || '⚪'}  ${t.title}  —  ${k === 'working' && t.bgTasks ? 'pracuje w tle' : TRAY_TEXT[k] || ''}${t.caffeinate ? '  ☕' : ''}`, click: () => showTab(t.id) });
     }
   }
   items.push(
@@ -1279,6 +1387,7 @@ function buildMenu() {
     { label: 'Taby', submenu: [
       { label: 'Nowy tab…', accelerator: 'CmdOrCtrl+T', click: () => menuAction('new-tab') },
       { label: 'Nowy tab (szybko, ten sam folder)', accelerator: 'CmdOrCtrl+Shift+N', click: () => menuAction('quick-tab') },
+      { label: 'Nowy terminal (Ten komputer)', accelerator: 'CmdOrCtrl+Alt+T', click: () => menuAction('new-shell') },
       { label: 'Zamknij tab', accelerator: 'CmdOrCtrl+W', click: () => menuAction('close-tab') },
       { label: 'Przywróć zamknięty tab', accelerator: 'CmdOrCtrl+Shift+T', click: () => menuAction('reopen-tab') },
       { type: 'separator' },

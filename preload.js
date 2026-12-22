@@ -42,6 +42,7 @@ contextBridge.exposeInMainWorld('deck', {
   selectArtifact: (tabId, src) => ipcRenderer.invoke('artifact:select', tabId, src),
   removeArtifact: (tabId, src) => ipcRenderer.invoke('artifact:remove', tabId, src),
   watchArtifact: src => ipcRenderer.invoke('artifact:watch', src),
+  artifactUrl: src => ipcRenderer.invoke('artifact:url', src),
   openArtifactExternal: src => ipcRenderer.invoke('artifact:external', src),
   revealArtifact: src => ipcRenderer.invoke('artifact:reveal', src),
   pickHtml: start => ipcRenderer.invoke('dialog:pickHtml', start),
