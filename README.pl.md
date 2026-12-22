@@ -8,7 +8,7 @@
 
 > Hangar to niezależny projekt, niezwiązany z Anthropic ani przez nią niepromowany. „Claude” i „Claude Code” są znakami towarowymi Anthropic.
 
-<!-- Dodaj zrzut ekranu: docs/screenshot.png -->
+![Hangar: dwa konta Claude, agenci w tabach, statusy i limity](docs/screenshots/01-glowne-okno.png)
 
 ## Co potrafi
 
@@ -23,6 +23,17 @@
 - **Klikalne ścieżki plików.** `src/app.ts:42` w wyjściu otwiera plik na tej linii w edytorze (Cursor, VS Code, Windsurf, Zed, Sublime, Xcode albo domyślna aplikacja macOS).
 - **16 motywów kolorystycznych** (Dracula, Tokyo Night, Catppuccin, Nord, Gruvbox, Solarized, GitHub…), opcjonalnie zgodnie z trybem jasnym/ciemnym macOS. Do wyboru czcionki (w tym wbudowana JetBrains Mono), kursor i odstępy.
 - **Szybkie przełączanie (⌘P), szukanie w terminalu (⌘F), karty z ostatnim poleceniem po najechaniu na tab.**
+
+## Zrzuty ekranu
+
+Projekty, konta i rozmowy na zrzutach to wymyślone dane demonstracyjne.
+
+| | |
+|---|---|
+| ![Czterech agentów w panelach, w tym zwykły terminal](docs/screenshots/03-panele.png) | ![Raport Markdown w panelu artefaktów](docs/screenshots/02-panel-artefaktow.png) |
+| Panele: agenci z dwóch kont i zwykły terminal | Panel artefaktów z wyrenderowanym raportem Markdown |
+| ![Ustawienia z 16 motywami](docs/screenshots/04-ustawienia.png) | ![Jasny motyw (Catppuccin Latte)](docs/screenshots/05-jasny-motyw.png) |
+| Ustawienia: motywy, czcionka, kursor | Jasny motyw (Catppuccin Latte) |
 
 ## Wymagania
 

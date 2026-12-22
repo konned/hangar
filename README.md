@@ -10,7 +10,7 @@
 >
 > Hangar is an independent project. It is not affiliated with or endorsed by Anthropic. "Claude" and "Claude Code" are trademarks of Anthropic.
 
-<!-- Add a screenshot: docs/screenshot.png -->
+![Hangar: two Claude accounts, agents in tabs, statuses and usage limits](docs/screenshots/01-glowne-okno.png)
 
 ## Features
 
@@ -25,6 +25,17 @@
 - **Clickable file paths.** `src/app.ts:42` in the output opens in your editor at that line (Cursor, VS Code, Windsurf, Zed, Sublime, Xcode or the macOS default app).
 - **16 colour themes** (Dracula, Tokyo Night, Catppuccin, Nord, Gruvbox, Solarized, GitHub…), optionally following macOS light/dark mode. Font options include a bundled JetBrains Mono, plus cursor and spacing settings.
 - **Quick switcher (⌘P), search in the terminal (⌘F), hover cards with each tab's last prompt.**
+
+## Screenshots
+
+The projects, accounts and conversations below are made-up demo data.
+
+| | |
+|---|---|
+| ![Four agents in split panes, including a plain terminal](docs/screenshots/03-panele.png) | ![Markdown report in the artifact panel](docs/screenshots/02-panel-artefaktow.png) |
+| Split panes: agents from two accounts and a plain terminal | Artifact panel with a rendered Markdown report |
+| ![Settings with 16 themes](docs/screenshots/04-ustawienia.png) | ![Light theme (Catppuccin Latte)](docs/screenshots/05-jasny-motyw.png) |
+| Settings: themes, font, cursor | Light theme (Catppuccin Latte) |
 
 ## Requirements
 
