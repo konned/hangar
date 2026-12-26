@@ -13,7 +13,7 @@ let fontSize = Number(localStorage.getItem('fontSize')) || DEFAULT_FONT;
 const DEFAULT_SETTINGS = {
   theme: 'hangar-dark', auto: false, lightTheme: 'hangar-light', darkTheme: 'hangar-dark',
   font: 'default', lineHeight: 1.15, letterSpacing: 0, cursorStyle: 'block', cursorBlink: true,
-  scrollback: 20000, contrast: false, boldBright: false, copyOnSelect: false, editor: 'auto',
+  scrollback: 20000, contrast: false, boldBright: false, copyOnSelect: false, editor: 'auto', dock: true,
 };
 let SETTINGS = { ...DEFAULT_SETTINGS, ...(JSON.parse(localStorage.getItem('settings') || '{}')) };
 const BUNDLED_FONTS = ['JetBrains Mono']; // shipped in src/fonts
@@ -34,6 +34,7 @@ function termOptions() {
     lineHeight: Number(SETTINGS.lineHeight), letterSpacing: Number(SETTINGS.letterSpacing),
     cursorStyle: SETTINGS.cursorStyle, cursorBlink: !!SETTINGS.cursorBlink, scrollback: Number(SETTINGS.scrollback),
     minimumContrastRatio: SETTINGS.contrast ? 4.5 : 1, drawBoldTextInBrightColors: !!SETTINGS.boldBright,
+    scrollOnUserInput: !SETTINGS.dock, // with the pinned prompt you can type while reading the history
   };
 }
 function applyUiTheme() {
@@ -52,7 +53,7 @@ async function applySettings() {
     try { await Promise.all(['400', '700'].map(w => document.fonts.load(`${w} ${fontSize}px "${SETTINGS.font}"`))); } catch (_) {}
   }
   const o = termOptions();
-  for (const t of terms.values()) { Object.assign(t.term.options, o); safeFit(t); }
+  for (const t of terms.values()) { Object.assign(t.term.options, o); safeFit(t); updateDock(t); }
 }
 function saveSettings() { localStorage.setItem('settings', JSON.stringify(SETTINGS)); applySettings(); }
 darkMedia.addEventListener('change', () => { if (SETTINGS.auto) applySettings(); });
@@ -100,7 +101,8 @@ function filePathLinks(term, tabId) {
             text: f.p, decorations: { underline: true, pointerCursor: true },
             activate: ev => {
               if (term.hasSelection()) return;
-              // .html / .md → the artifact panel (⇧-click: editor, ⌥-click: Finder)
+              // .html / .md → the artifact panel (⌘-click: browser, ⇧-click: editor, ⌥-click: Finder)
+              if (!hit.dir && /\.(html?|md|markdown)$/i.test(hit.abs) && ev && ev.metaKey) { deck.openArtifactExternal(hit.abs); return; }
               if (!hit.dir && /\.(html?|md|markdown)$/i.test(hit.abs) && !(ev && (ev.altKey || ev.shiftKey))) { openArtifact(hit.abs, tabId); return; }
               deck.openPath({ abs: hit.abs, dir: hit.dir, line: f.line, col: f.col, editor: ev && ev.altKey ? 'finder' : SETTINGS.editor })
                 .then(r => { if (r && r.error) flash('#sb-status', r.error); });
@@ -196,9 +198,107 @@ function ensureTerm(tab) {
     term.focus();
   });
 
-  t = { term, fit, host, search, started: false, exited: false };
+  t = { term, fit, host, search, started: false, exited: false, tabId: tab.id };
   terms.set(tab.id, t);
+  setupDock(t);
   return t;
+}
+
+// ---------------------------------------------------------------------------
+// Pinned prompt: scrolled up in the history, the bottom of the live screen (Claude's input box,
+// or the shell's prompt line) stays visible in a strip at the bottom, and typing keeps working.
+// ---------------------------------------------------------------------------
+const BORDER_RE = /^\s*[╭╰]?─{8,}/;
+function dockRange(t) {
+  const b = t.term.buffer.active; const rows = t.term.rows;
+  const top = b.baseY; let end = top + rows - 1;
+  const text = y => { const l = b.getLine(y); return l ? l.translateToString(true) : ''; };
+  while (end > top && !text(end).trim()) end--;
+  const max = Math.max(3, Math.floor(rows * 0.45));
+  if (shellTab(S.tabs.find(x => x.id === t.tabId))) {
+    const cy = top + b.cursorY; return [Math.max(top, cy - 1), Math.max(cy, end)];
+  }
+  // Claude Code: from the input box's top border (the 2nd border line from the bottom) down
+  const borders = [];
+  for (let y = end; y >= Math.max(top, end - 40) && borders.length < 2; y--) if (BORDER_RE.test(text(y))) borders.push(y);
+  let start = borders.length === 2 ? borders[1] : borders.length ? borders[0] : end - 3;
+  if (end - start + 1 > max) start = end - max + 1;
+  return [Math.max(top, start), end];
+}
+
+function cellColor(cell, fg, pal) {
+  if (fg ? cell.isFgDefault() : cell.isBgDefault()) return null;
+  const v = fg ? cell.getFgColor() : cell.getBgColor();
+  if (fg ? cell.isFgRGB() : cell.isBgRGB()) return '#' + v.toString(16).padStart(6, '0');
+  if (v < 16) return pal[v];
+  if (v < 232) { const c = v - 16; const k = n => (n ? n * 40 + 55 : 0); return `rgb(${k(Math.floor(c / 36))},${k(Math.floor(c / 6) % 6)},${k(c % 6)})`; }
+  const g = (v - 232) * 10 + 8; return `rgb(${g},${g},${g})`;
+}
+const PAL_KEYS = ['black', 'red', 'green', 'yellow', 'blue', 'magenta', 'cyan', 'white'];
+function palette() {
+  const th = currentTheme().term;
+  return [...PAL_KEYS.map(k => th[k]), ...PAL_KEYS.map(k => th['bright' + k[0].toUpperCase() + k.slice(1)])];
+}
+
+function renderDockLine(line, cursorX) {
+  const th = currentTheme().term; const pal = palette();
+  const div = el('div', 'dock-line');
+  let span = null; let key = '';
+  const cell = line.getCell(0);
+  for (let x = 0; x < line.length; x++) {
+    line.getCell(x, cell);
+    if (!cell.getWidth()) continue;
+    let fg = cellColor(cell, true, pal); let bg = cellColor(cell, false, pal);
+    if (cell.isInverse() || x === cursorX) { [fg, bg] = [bg || th.background, fg || th.foreground]; }
+    if (cell.isBold() && fg && SETTINGS.boldBright) { const i = pal.indexOf(fg); if (i >= 0 && i < 8) fg = pal[i + 8]; }
+    const k = [fg, bg, cell.isBold(), cell.isItalic(), cell.isDim(), cell.isUnderline()].join('|');
+    if (k !== key || !span) {
+      span = el('span'); key = k;
+      if (fg) span.style.color = fg;
+      if (bg) span.style.background = bg;
+      if (cell.isBold()) span.style.fontWeight = 'bold';
+      if (cell.isItalic()) span.style.fontStyle = 'italic';
+      if (cell.isDim()) span.style.opacity = '.55';
+      if (cell.isUnderline()) span.style.textDecoration = 'underline';
+      div.append(span);
+    }
+    span.textContent += cell.getChars() || ' ';
+  }
+  return div;
+}
+
+function updateDock(t) {
+  const { term, host } = t;
+  const b = term.buffer.active;
+  const on = SETTINGS.dock && !t.exited && b.type === 'normal' && b.viewportY < b.baseY;
+  if (!on) { if (t.dock) { t.dock.remove(); t.dock = null; } return; }
+  if (!t.dock) {
+    t.dock = el('div', 'term-dock');
+    t.dock.title = 'Kliknij, aby przewinąć na dół';
+    t.dock.addEventListener('mousedown', e => { e.preventDefault(); term.scrollToBottom(); term.focus(); });
+    host.appendChild(t.dock);
+  }
+  const screen = host.querySelector('.xterm-screen');
+  const cellH = screen && term.rows ? screen.offsetHeight / term.rows : 17;
+  Object.assign(t.dock.style, {
+    fontFamily: term.options.fontFamily, fontSize: `${term.options.fontSize}px`, lineHeight: `${cellH}px`,
+    letterSpacing: `${term.options.letterSpacing || 0}px`, width: screen ? `${screen.offsetWidth}px` : '',
+  });
+  const [y0, y1] = dockRange(t);
+  const cursorRow = shellTab(S.tabs.find(x => x.id === t.tabId)) ? b.baseY + b.cursorY : -1;
+  const hint = el('div', 'dock-hint', `↓ ${b.baseY - b.viewportY} linii niżej — kliknij, aby wrócić na dół`);
+  const lines = [hint];
+  for (let y = y0; y <= y1; y++) { const l = b.getLine(y); if (l) lines.push(renderDockLine(l, y === cursorRow ? b.cursorX : -1)); }
+  t.dock.replaceChildren(...lines);
+}
+
+function setupDock(t) {
+  let timer = null;
+  const schedule = () => { if (!timer) timer = setTimeout(() => { timer = null; updateDock(t); }, 30); };
+  t.term.onScroll(schedule);
+  t.term.onWriteParsed(() => { if (t.dock || t.term.buffer.active.viewportY < t.term.buffer.active.baseY) schedule(); });
+  t.term.onResize(schedule);
+  t.host.addEventListener('wheel', schedule, { passive: true });
 }
 
 function startIfNeeded(tabId) {
@@ -1185,6 +1285,7 @@ function drawSettings() {
   $('#set-scroll').value = String(SETTINGS.scrollback);
   $('#set-contrast').checked = !!SETTINGS.contrast; $('#set-bold').checked = !!SETTINGS.boldBright;
   $('#set-copysel').checked = !!SETTINGS.copyOnSelect;
+  $('#set-dock').checked = !!SETTINGS.dock;
   const ed = $('#set-editor');
   if (!ed.dataset.ready) {
     ed.dataset.ready = '1';
@@ -1214,6 +1315,7 @@ bindSetting('#set-scroll', 'scrollback', Number);
 bindSetting('#set-contrast', 'contrast');
 bindSetting('#set-bold', 'boldBright');
 bindSetting('#set-copysel', 'copyOnSelect');
+bindSetting('#set-dock', 'dock');
 bindSetting('#set-editor', 'editor');
 $('#set-size').addEventListener('input', e => setFont(Number(e.target.value)));
 $('#set-reset').onclick = () => { SETTINGS = { ...DEFAULT_SETTINGS }; setFont(DEFAULT_FONT); saveSettings(); drawSettings(); };
@@ -1294,6 +1396,7 @@ deck.onMenu(async action => {
     case 'find-next': findStep(true); break;
     case 'find-prev': findStep(false); break;
     case 'toggle-artifacts': setPanel(!panelOpen); break;
+    case 'artifact-browser': artifactInBrowser(); break;
     case 'open-artifact': pickArtifact(); break;
     default:
       if (action.startsWith('layout-')) { setPreset(action.slice(7)); break; }
@@ -1352,6 +1455,7 @@ function renderArtifacts() {
   count.textContent = list.length > 9 ? '9+' : String(list.length);
   count.classList.toggle('hidden', !list.length || panelOpen);
   $('#toggle-artifacts').classList.toggle('on', panelOpen);
+  $('#open-browser').classList.toggle('hidden', !list.length);
   $('#artifacts').classList.toggle('closed', !panelOpen);
   $('#ar-auto').classList.toggle('on', autoOpen);
 
@@ -1424,6 +1528,15 @@ async function pickArtifact() {
 }
 
 $('#toggle-artifacts').onclick = () => setPanel(!panelOpen);
+// The current tab's artifact (the one shown in the panel, else its active/newest one) in the default browser
+function artifactInBrowser() {
+  const tab = curTab();
+  const list = (tab && tab.artifacts) || [];
+  const src = (panelOpen && wvSrc) || (tab && tab.activeArtifact) || (list[0] && list[0].src);
+  if (!src) { flash('#sb-status', 'Ten tab nie ma jeszcze artefaktu (.html / .md)'); return; }
+  deck.openArtifactExternal(src);
+}
+$('#open-browser').onclick = artifactInBrowser;
 $('#ar-hide').onclick = () => setPanel(false);
 $('#ar-reload').onclick = reloadArtifact;
 $('#ar-external').onclick = () => { if (wvSrc) deck.openArtifactExternal(wvSrc); };

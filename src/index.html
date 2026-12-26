@@ -36,6 +36,7 @@
       <header id="tabbar" class="drag">
         <div id="tabs"></div>
         <button class="icon-btn no-drag" id="new-tab" title="Nowy tab (⌘T)">＋</button>
+        <button class="icon-btn no-drag hidden" id="open-browser" title="Otwórz artefakt w przeglądarce (⌘⇧O)">↗</button>
         <button class="icon-btn no-drag" id="toggle-artifacts" title="Panel artefaktów (⌘⇧A)"><span class="ar-ico"></span><span id="ar-count" class="ar-count hidden"></span></button>
       </header>
       <section id="terminals">
@@ -82,7 +83,7 @@
         <header class="ar-head drag">
           <select id="ar-select" class="no-drag" title="Artefakty tego taba"></select>
           <button class="icon-btn no-drag" id="ar-reload" title="Odśwież">⟳</button>
-          <button class="icon-btn no-drag" id="ar-external" title="Otwórz w przeglądarce">↗</button>
+          <button class="icon-btn no-drag" id="ar-external" title="Otwórz w przeglądarce (⌘⇧O)">↗</button>
           <button class="icon-btn no-drag" id="ar-reveal" title="Pokaż w Finderze">⌕</button>
           <button class="icon-btn no-drag" id="ar-remove" title="Usuń z listy">⌫</button>
           <button class="icon-btn no-drag" id="ar-hide" title="Zsuń panel (⌘⇧A)">⟫</button>
@@ -151,6 +152,7 @@
           <select id="set-scroll"><option value="5000">5 000 linii</option><option value="20000">20 000 linii</option><option value="50000">50 000 linii</option><option value="100000">100 000 linii</option></select>
           <label>Czytelność</label><label class="check"><input type="checkbox" id="set-contrast"> Rozjaśniaj kolory słabo widoczne na tle</label>
           <label></label><label class="check"><input type="checkbox" id="set-bold"> Pogrubiony tekst w jaśniejszych kolorach</label>
+          <label>Przewijanie</label><label class="check"><input type="checkbox" id="set-dock"> Przypnij pole wpisywania na dole, gdy przewijasz historię</label>
           <label>Schowek</label><label class="check"><input type="checkbox" id="set-copysel"> Kopiuj od razu po zaznaczeniu myszą</label>
           <label for="set-editor">Ścieżki plików</label><select id="set-editor"></select>
           <div class="note">Kliknięcie ścieżki w terminalu (np. <code>src/app.ts:42</code>) otwiera plik na tej linii. Katalogi otwierają się w Finderze.</div>

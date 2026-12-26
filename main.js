@@ -1073,7 +1073,13 @@ ipcMain.handle('artifact:remove', (_e, tabId, src) => {
   commit();
 });
 ipcMain.handle('artifact:watch', (_e, src) => watchArtifact(src));
-ipcMain.handle('artifact:external', (_e, src) => (isUrl(src) ? shell.openExternal(src) : shell.openPath(src)));
+// Always a browser: Markdown is rendered first, local HTML goes through a file:// URL (not "open with" the default editor)
+ipcMain.handle('artifact:external', (_e, src) => {
+  if (typeof src !== 'string' || !src) return;
+  if (isUrl(src)) return shell.openExternal(src);
+  if (!path.isAbsolute(src) || !fs.existsSync(src)) return;
+  return shell.openExternal(isMd(src) ? renderMarkdown(src) : `file://${src.split('/').map(encodeURIComponent).join('/')}`);
+});
 ipcMain.handle('artifact:reveal', (_e, src) => { if (!isUrl(src)) shell.showItemInFolder(src); });
 ipcMain.handle('dialog:pickHtml', async (_e, start) => {
   const r = await dialog.showOpenDialog(win, {
@@ -1438,6 +1444,7 @@ function buildMenu() {
       { label: 'Pokaż/ukryj panel kont', accelerator: 'CmdOrCtrl+B', click: () => menuAction('toggle-sidebar') },
       { label: 'Pokaż/ukryj panel artefaktów', accelerator: 'CmdOrCtrl+Shift+A', click: () => menuAction('toggle-artifacts') },
       { label: 'Otwórz plik HTML w panelu…', accelerator: 'CmdOrCtrl+O', click: () => menuAction('open-artifact') },
+      { label: 'Otwórz artefakt w przeglądarce', accelerator: 'CmdOrCtrl+Shift+O', click: () => menuAction('artifact-browser') },
       { type: 'separator' },
       { role: 'togglefullscreen' },
       { role: 'toggleDevTools' },

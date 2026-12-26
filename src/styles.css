@@ -97,6 +97,9 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
 #terminals { flex: 1; position: relative; background: var(--bg); min-height: 0; }
 .term { position: absolute; inset: 6px 4px 2px 12px; visibility: hidden; }
 .term.active { visibility: visible; }
+.term-dock { position: absolute; left: 0; bottom: 0; z-index: 4; max-width: 100%; overflow: hidden; background: var(--bg); border-top: 1px solid var(--border); box-shadow: 0 -8px 18px -6px rgba(0,0,0,.45); cursor: pointer; white-space: pre; color: var(--text); }
+.term-dock .dock-line { overflow: hidden; }
+.term-dock .dock-hint { font-family: -apple-system, system-ui, sans-serif; font-size: 11px; line-height: 18px; color: var(--muted); text-align: right; padding-right: 6px; letter-spacing: 0; }
 .term .xterm { height: 100%; }
 .term .xterm-viewport { scrollbar-width: none; }
 .term .xterm-viewport::-webkit-scrollbar { display: none; }

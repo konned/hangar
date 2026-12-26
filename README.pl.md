@@ -20,6 +20,7 @@
 - **Mac nie zaśnie.** Na tab (☕), opcjonalnie tylko do końca zadania agenta, albo dla całej aplikacji razem z niewygaszaniem ekranu. Działa także przy zamkniętej aplikacji.
 - **Zwykły terminal obok agentów.** Pozycja „Ten komputer” w panelu bocznym otwiera twoją zwykłą powłokę, bez Claude, w tabie lub panelu obok agentów (⌘⌥T). Tak jak agenci, przetrwa zamknięcie aplikacji.
 - **Panel artefaktów HTML i Markdown.** Gdy agent zapisze albo wspomni plik `.html` lub `.md`, panel boczny pokazuje podgląd (Markdown wyrenderowany) i odświeża go na żywo. Kliknięcie takiej ścieżki w terminalu też otwiera ją w panelu.
+- **Czytaj historię i pisz jednocześnie.** Po przewinięciu w górę pole wpisywania zostaje przypięte na dole i odświeża się na żywo, więc możesz pisać, czytając wcześniejsze odpowiedzi. Kliknięcie w nie wraca na dół.
 - **Klikalne ścieżki plików.** `src/app.ts:42` w wyjściu otwiera plik na tej linii w edytorze (Cursor, VS Code, Windsurf, Zed, Sublime, Xcode albo domyślna aplikacja macOS).
 - **16 motywów kolorystycznych** (Dracula, Tokyo Night, Catppuccin, Nord, Gruvbox, Solarized, GitHub…), opcjonalnie zgodnie z trybem jasnym/ciemnym macOS. Do wyboru czcionki (w tym wbudowana JetBrains Mono), kursor i odstępy.
 - **Szybkie przełączanie (⌘P), szukanie w terminalu (⌘F), karty z ostatnim poleceniem po najechaniu na tab.**
@@ -89,6 +90,7 @@ npm start             # uruchomienie w trybie deweloperskim
 | ⌘D / ⌘⇧D | podział w prawo / w dół |
 | ⌘⌥1–4, ⌘⌥ strzałki, ⌘⇧⏎, ⌘⌥W | układy, przejście między panelami, powiększenie, zamknięcie panelu |
 | ⌘⇧A, ⌘O | panel artefaktów, otwórz w nim plik HTML |
+| ⌘⇧O | otwórz bieżący artefakt w przeglądarce (albo ⌘-klik na ścieżce) |
 | ⌘⇧K / ⌘⌥K | nie usypiaj (tab) / do końca zadania |
 | ⌘⇧E | nie usypiaj i nie wygaszaj ekranu (cała aplikacja) |
 | ⌘, | ustawienia: motyw, czcionka, kursor, edytor |
