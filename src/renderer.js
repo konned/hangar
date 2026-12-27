@@ -145,6 +145,8 @@ function ensureTerm(tab) {
   $('#term-park').appendChild(host);
   const term = new Terminal({
     ...termOptions(), allowProposedApi: true, macOptionIsMeta: false, macOptionClickForcesSelection: true,
+    // OSC 8 hyperlinks (Claude Code prints its links this way); xterm's default asks with confirm() and fails in Electron
+    linkHandler: { allowNonHttpProtocols: true, activate: (ev, uri) => { if (!term.hasSelection()) openLink(uri, tab.id, ev); } },
   });
   term.registerLinkProvider(filePathLinks(term, tab.id));
   term.onSelectionChange(() => {
@@ -152,7 +154,7 @@ function ensureTerm(tab) {
   });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
-  term.loadAddon(new WebLinksAddon.WebLinksAddon((_e, uri) => window.open(uri)));
+  term.loadAddon(new WebLinksAddon.WebLinksAddon((ev, uri) => { if (!term.hasSelection()) openLink(uri, tab.id, ev); }));
   const search = new SearchAddon.SearchAddon();
   term.loadAddon(search);
   term.open(host);
@@ -301,6 +303,23 @@ function setupDock(t) {
   t.host.addEventListener('wheel', schedule, { passive: true });
 }
 
+// A link in the terminal: web addresses → browser; file:// → like a clicked path
+// (.html/.md → artifact panel, ⌘: browser; other files → editor, ⌥: Finder)
+function openLink(uri, tabId, ev) {
+  if (/^(https?|mailto):/i.test(uri)) { deck.openUrl(uri); return; }
+  if (!/^file:/i.test(uri)) return;
+  let abs;
+  try { const u = new URL(uri); abs = decodeURIComponent(u.pathname); } catch (_) { return; }
+  const m = abs.match(/^(.*?):(\d+)(?::(\d+))?$/);
+  const file = m ? m[1] : abs;
+  if (/\.(html?|md|markdown)$/i.test(file) && !(ev && (ev.altKey || ev.shiftKey))) {
+    if (ev && ev.metaKey) deck.openArtifactExternal(file); else openArtifact(file, tabId);
+    return;
+  }
+  deck.openPath({ abs: file, dir: file.endsWith('/'), line: m ? Number(m[2]) : undefined, col: m && m[3] ? Number(m[3]) : undefined, editor: ev && ev.altKey ? 'finder' : SETTINGS.editor })
+    .then(r => { if (r && r.error) flash('#sb-status', r.error); });
+}
+
 function startIfNeeded(tabId) {
   const t = terms.get(tabId);
   if (!t || t.started || t.exited) return; // exited: wait for Enter / the banner buttons
@@ -412,7 +431,7 @@ function setPreset(preset) {
   }
   // fill new panes with recently used tabs that aren't on screen yet
   const shown = new Set(panes.filter(Boolean));
-  const candidates = S.tabs.slice().sort((x, y) => (x.accountId === S.activeAccountId ? 0 : 1) - (y.accountId === S.activeAccountId ? 0 : 1) || (y.lastOpened || 0) - (x.lastOpened || 0)).filter(t => !shown.has(t.id));
+  const candidates = S.tabs.slice().sort((x, y) => (x.accountId === S.activeAccountId ? 0 : 1) - (y.accountId === S.activeAccountId ? 0 : 1) || (y.lastFocused || 0) - (x.lastFocused || 0) || (y.lastOpened || 0) - (x.lastOpened || 0)).filter(t => !shown.has(t.id));
   while (panes.length < n) { const c = candidates.shift(); panes.push(c ? c.id : null); }
   L = { preset, panes, focus: Math.min(L.focus, n - 1), colFr: Array(p.cols).fill(1), rowFr: Array(p.rows).fill(1), zoom: false };
   saveLayout();
@@ -989,7 +1008,7 @@ function openSwitcher() {
 function drawSwitcher() {
   const q = $('#sw-input').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const hay = t => `${t.title} ${(account(t.accountId) || {}).name || ''} ${t.cwd} ${t.lastPrompt || ''} ${t.termTitle || ''}`.toLowerCase();
-  const open = S.tabs.slice().sort((a, b) => (!!b.unread - !!a.unread) || (b.id === S.activeTabId) - (a.id === S.activeTabId) || (b.lastOpened || 0) - (a.lastOpened || 0));
+  const open = S.tabs.slice().sort((a, b) => (!!b.unread - !!a.unread) || (b.id === S.activeTabId) - (a.id === S.activeTabId) || (b.lastFocused || 0) - (a.lastFocused || 0) || (b.lastOpened || 0) - (a.lastOpened || 0));
   swItems = [...open.map(t => ({ t, closed: false })), ...S.closedTabs.slice(0, 15).map(t => ({ t, closed: true }))]
     .filter(({ t }) => q.every(w => hay(t).includes(w)));
   swSel = Math.min(swSel, Math.max(0, swItems.length - 1));

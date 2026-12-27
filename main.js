@@ -911,6 +911,8 @@ function createTab({ accountId, cwd, title }) {
     lastActivity: Date.now(),
     unread: false,
   };
+  touchTab(getTab(state.activeTabId));
+  touchTab(tab);
   state.tabs.push(tab);
   state.activeTabId = tab.id;
   state.activeAccountId = account.id;
@@ -919,9 +921,15 @@ function createTab({ accountId, cwd, title }) {
   return tab;
 }
 
+// When a tab was last the active one: switching back to an account returns to it
+const touchTab = t => { if (t) t.lastFocused = Date.now(); };
+const recentFirst = (a, b) => (b.lastFocused || 0) - (a.lastFocused || 0) || (b.lastOpened || 0) - (a.lastOpened || 0);
+
 function activateTab(id) {
   const tab = getTab(id);
   if (!tab) return;
+  touchTab(getTab(state.activeTabId));
+  touchTab(tab);
   state.activeTabId = id;
   state.activeAccountId = tab.accountId;
   if (tab.unread) tab.unread = false;
@@ -936,9 +944,11 @@ function closeTab(id) {
   const [tab] = state.tabs.splice(idx, 1);
   state.closedTabs = [{ ...tab, closedAt: Date.now(), unread: false, caffeinate: false, holder: undefined }, ...state.closedTabs].slice(0, 30);
   if (state.activeTabId === id) {
-    const same = state.tabs.filter(t => t.accountId === tab.accountId);
-    const next = same[Math.min(idx, same.length - 1)] || state.tabs[state.tabs.length - 1];
+    // back to the tab used before this one (same account first)
+    const same = state.tabs.filter(t => t.accountId === tab.accountId).sort(recentFirst);
+    const next = same[0] || state.tabs.slice().sort(recentFirst)[0];
     state.activeTabId = next ? next.id : null;
+    touchTab(next);
   }
   commit();
 }
@@ -949,6 +959,8 @@ function reopenTab(id) {
   const [tab] = state.closedTabs.splice(i, 1);
   delete tab.closedAt;
   if (!getAccount(tab.accountId)) tab.accountId = state.accounts[0].id;
+  touchTab(getTab(state.activeTabId));
+  touchTab(tab);
   state.tabs.push(tab);
   state.activeTabId = tab.id;
   state.activeAccountId = tab.accountId;
@@ -1080,6 +1092,7 @@ ipcMain.handle('artifact:external', (_e, src) => {
   if (!path.isAbsolute(src) || !fs.existsSync(src)) return;
   return shell.openExternal(isMd(src) ? renderMarkdown(src) : `file://${src.split('/').map(encodeURIComponent).join('/')}`);
 });
+ipcMain.handle('url:open', (_e, url) => { if (typeof url === 'string' && /^(https?|mailto):/i.test(url)) return shell.openExternal(url); });
 ipcMain.handle('artifact:reveal', (_e, src) => { if (!isUrl(src)) shell.showItemInFolder(src); });
 ipcMain.handle('dialog:pickHtml', async (_e, start) => {
   const r = await dialog.showOpenDialog(win, {
@@ -1126,7 +1139,7 @@ ipcMain.handle('paths:resolve', (_e, tabId, list) => {
 ipcMain.handle('path:open', async (_e, { abs, line, col, editor, dir }) => {
   if (typeof abs !== 'string' || !path.isAbsolute(abs) || !fs.existsSync(abs)) return { error: 'Plik nie istnieje' };
   if (editor === 'finder') { shell.showItemInFolder(abs); return { ok: true }; }
-  if (dir) { await shell.openPath(abs); return { ok: true }; }
+  if (dir || fs.statSync(abs).isDirectory()) { await shell.openPath(abs); return { ok: true }; }
   let e = null;
   if (editor === 'auto') e = EDITORS.filter(x => x.id !== 'xcode').find(editorPath) || null;
   else if (editor && editor !== 'system') e = EDITORS.find(x => x.id === editor && editorPath(x)) || null;
@@ -1198,7 +1211,9 @@ ipcMain.handle('account:select', (_e, id) => {
   state.activeAccountId = id;
   const tabs = state.tabs.filter(t => t.accountId === id);
   if (tabs.length && !tabs.find(t => t.id === state.activeTabId)) {
-    state.activeTabId = tabs.slice().sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0))[0].id;
+    touchTab(getTab(state.activeTabId));
+    state.activeTabId = tabs.slice().sort(recentFirst)[0].id;
+    touchTab(getTab(state.activeTabId));
     const t = getTab(state.activeTabId); if (t) t.unread = false;
   }
   commit();

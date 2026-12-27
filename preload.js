@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('deck', {
   listEditors: () => ipcRenderer.invoke('editors:list'),
   resolvePaths: (tabId, list) => ipcRenderer.invoke('paths:resolve', tabId, list),
   openPath: o => ipcRenderer.invoke('path:open', o),
+  openUrl: url => ipcRenderer.invoke('url:open', url),
   setTermTitle: (id, t) => ipcRenderer.invoke('tab:termTitle', id, t),
   restartTab: (id, fresh) => ipcRenderer.invoke('tab:restart', id, fresh),
   selectAccount: id => ipcRenderer.invoke('account:select', id),
